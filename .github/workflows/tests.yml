@@ -1,0 +1,49 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: study, POSTGRES_PASSWORD: study, POSTGRES_DB: study_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U study" --health-interval 3s --health-retries 20
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+
+  parser:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: parser } }
+    env: { PARSER_ENGINE: light }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install fastapi uvicorn python-multipart "pypdfium2>=5,<6" "pdfplumber>=0.11,<1" pytest httpx reportlab matplotlib
+      - run: python -m pytest tests/test_light_engine.py
