@@ -1,0 +1,16 @@
+.env
+data/
+node_modules/
+.next/
+.venv/
+__pycache__/
+.pytest_cache/
+*.tsbuildinfo
+next-env.d.ts
+evaluation/results/
+
+# Questions written about private course material, and recordings
+evaluation/my-questions.json
+missing-pdfs/
+demo-capture/
+.DS_Store

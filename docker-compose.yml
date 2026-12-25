@@ -1,0 +1,52 @@
+# Ports are opened to this computer only: the app has no user accounts yet.
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment: { POSTGRES_USER: study, POSTGRES_PASSWORD: study, POSTGRES_DB: study }
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U study"]
+      interval: 3s
+      retries: 20
+
+  parser:
+    build: parser
+    restart: unless-stopped
+    environment:
+      PARSER_ENGINE: ${PARSER_ENGINE:-docling}
+      PARSER_OCR: ${PARSER_OCR:-true}
+      PARSER_OCR_LANGUAGES: ${PARSER_OCR_LANGUAGES:-eng}
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      start_period: 60s
+      retries: 24
+
+  backend:
+    build: backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      DATABASE_URL: postgres://study:study@db:5432/study
+      PARSER_URL: http://parser:8000
+      DATA_DIR: /data
+    ports: ["127.0.0.1:4000:4000"]
+    volumes:
+      - files:/data
+      - ./evaluation:/evaluation
+    depends_on:
+      db: { condition: service_healthy }
+      parser: { condition: service_healthy }
+
+  frontend:
+    build: frontend
+    restart: unless-stopped
+    ports: ["127.0.0.1:3000:3000"]
+
+volumes:
+  db:
+  files:
